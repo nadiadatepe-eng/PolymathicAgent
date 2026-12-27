@@ -85,14 +85,21 @@ would settle it.
 For each mark, write the file and line that shows it, the words copied from it, and the finished sentence.
 
 ### Known weakness: tell the person about it
-In a blind test on two projects, 39 of the 40 decisions chosen by the first version of this rule concerned
-the product, against 27 of 40 when the first entries of each document were taken. The marks are less
-certain. When a second reader opened the sources in one project, **21 of 26 marks held (81 %); the target
-was 90 %**. Tension was weakest, 4 of 7: texts about the same thing were read as a contradiction when both
-could be true. So treat a mark as a reason to look, not as a finding. Open its source again before you
-report it, call it **not checked** until then, and put this note in the report in one sentence. The rule
-has not been tried on a project unknown to the people who wrote it. Its wording was
-adjusted after the last test, and that change has not been measured.
+On three projects, 58 of the 60 decisions chosen by this rule concerned the product, against 37 of 60 when
+the first entries of each document were taken. The checker did not know which method had chosen which
+decision. The first two projects were tested with an earlier wording. The third was not used to develop the
+rule: 19 of 20, against 10. Only its current documents were read.
+
+The marks are less certain. In the third project a second reader opened the sources, and **41 of 51 marks
+held (80 %); the target was 90 %**. Alternative and rests on it combined held in 34 of 37 (92 %). **Tension
+held in only 7 of 14.** All seven were earlier decisions that a later text had replaced; none was a conflict
+between two texts that both still applied. The others were often texts about different variants, or a target
+and a result. A stricter wording was tried afterwards on two projects. 5 of its 10 new tension marks held,
+so it was not adopted. Marks were searched for only around the strongest decisions.
+
+So treat a mark as a reason to look, not as a finding. Open its source again before you report it, and call
+it **not checked** until then. For tension, let another agent open both texts too if one is available, and
+ask it to look for the project's latest word on the subject. Put this note in the report in one sentence.
 
 ## Step 3: Search every document for support and alternatives
 Do this for the candidates only, one at a time. Support often stands in another document.

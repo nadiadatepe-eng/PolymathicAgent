@@ -74,8 +74,9 @@ The other modes are described in [SKILL.md](SKILL.md).
   for the exact text.
 - "Nothing found" is not a pass. The output says what could not be checked.
 - One review examines at most 20 decisions, and it says how many it left out.
-- The agent can misread two texts as a contradiction. In our last test 21 of 26 connections held when a
-  second reader opened the sources.
+- The agent can misread two texts as a contradiction. On the third project we tested,
+  41 of 51 connections held when a second reader opened the sources. Of 14 possible contradictions only
+  7 held, and all 7 were earlier decisions that a later text had replaced.
 - In a decision review, each finding is labelled *shown*, *possible* or *not checked*, so you can see
   how sure it is. The program does not use these labels; it shows the line each question comes from, or
   says that it comes from the list of files.

@@ -84,6 +84,7 @@ How to read the output:
 - `grill` looks for certain file names in the project's root. Part 1 reads everything.
 - Part 1 depends on the reader. Two readers can label the support for a decision differently, so
   open the sources before you report.
-- The reasons for picking a decision are not certain: 21 of 26 held in the last test (81 %).
+- The reasons for picking a decision are not certain: on the third project tested, 41 of 51
+  held (80 %). Of 14 possible contradictions only 7 held, all of them decisions replaced by a later text.
   `references/find-decisions.md` explains why. Tell the person.
 - At most 20 decisions are examined in one review. Always say how many were found and not examined.
