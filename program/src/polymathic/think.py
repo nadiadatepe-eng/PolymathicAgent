@@ -35,6 +35,7 @@ import sys
 from dataclasses import dataclass, field, asdict
 
 from .grill import grill, Question, VERDICT_TOKENS
+from .show import show
 
 LENSES = os.path.join(os.path.dirname(__file__), "..", "..", "knowledge", "lenses")
 
@@ -492,7 +493,7 @@ def render(res: ThinkResult) -> str:
     lines.append("note        : every claim above names what would make it "
                  "wrong. Nothing is ranked, and the tensions are left standing "
                  "rather than resolved.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:

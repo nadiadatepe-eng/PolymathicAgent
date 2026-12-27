@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, asdict
 from .ask import ask, AskResult, VerdictRefused, VERDICT_TOKENS
 from .inside import carry_refusals, list_inside, open_inside, present, reason_for
 from .read import SOURCES, read as m1_read
+from .show import show
 
 KNOWLEDGE = os.path.join(os.path.dirname(__file__), "..", "..", "knowledge")
 
@@ -97,14 +98,17 @@ def load_moves(skipped: list | None = None) -> dict:
     return out
 
 
+def _unchecked_once(res: AltResult, where: str, reason: str) -> None:
+    if (where, reason) not in res.unchecked:
+        res.unchecked.append((where, reason))
+
+
 def _add_prose(root: str, rel: str, parts: list, res: AltResult) -> None:
     try:
         with open_inside(root, rel) as fh:
             parts.append(fh.read().lower())
     except (UnicodeDecodeError, OSError) as exc:
-        reason = (rel, reason_for(exc, "could not read as UTF-8"))
-        if reason not in res.unchecked:
-            res.unchecked.append(reason)
+        _unchecked_once(res, rel, reason_for(exc, "could not read as UTF-8"))
 
 
 def _project_prose(root: str, res: AltResult) -> str:
@@ -115,16 +119,14 @@ def _project_prose(root: str, res: AltResult) -> str:
             if present(root, rel):
                 _add_prose(root, rel, parts, res)
     for rel in ("DECISIONS.md", "PREDICTIONS.md", "docs"):
-        p = os.path.join(root, rel)
-        if os.path.isdir(p):
-            try:
-                names = list_inside(root, rel)
-            except OSError as exc:
-                res.unchecked.append((rel, reason_for(exc, "could not list the directory")))
-                continue
-            for fn in names:
-                if fn.endswith(".md"):
-                    _add_prose(root, f"{rel}/{fn}", parts, res)
+        try:
+            names = list_inside(root, rel) or []
+        except OSError as exc:
+            _unchecked_once(res, rel, reason_for(exc, "could not list the directory"))
+            continue
+        for fn in names:
+            if fn.endswith(".md"):
+                _add_prose(root, f"{rel}/{fn}", parts, res)
     text = "\n".join(parts)
     res.doc_chars = len(text)
     return text
@@ -275,7 +277,7 @@ def render(res: AltResult, mode: str = "alternatives") -> str:
         lines.append(f"proposals   : {len(res.proposals)} ({unknown} with cost unknown)")
     lines.append("note        : nothing here is ranked and nothing is applied. "
                  "Which of these fits is the project's call, not this agent's.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main_alternatives(argv: list[str]) -> int:

@@ -11,7 +11,8 @@ Two questions, and they are different:
            mechanism with ground truth is tempting to over-trust, and it covers
            only the narrow band where truth is checkable.
 
-`audit` is read-only. `apply` requires `--apply`, works in a **copy** of the
+`audit` is read-only, and is all the command line does; `--apply` is refused
+there. `apply` is `apply_one`, called from a script. It works in a **copy** of the
 tree rather than the original, and verifies restoration by sha256 over every
 file. There is no partial credit on restoration (E8).
 
@@ -31,7 +32,9 @@ import sys
 import tempfile
 from dataclasses import dataclass, field, asdict
 
-from .inside import Refused, open_inside, present, resolve, reason_for
+from .inside import (NO_FILE, NoSuchPath, Refused, open_inside, present,
+                     reason_for, resolve, walk_inside)
+from .show import parse_quietly, show
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist",
              "build", ".mypy_cache", ".pytest_cache"}
@@ -64,7 +67,7 @@ class AttackResult:
 def tree_hash(root: str) -> dict:
     """sha256 per file. The referent for 'restored', which is not a feeling."""
     out = {}
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in walk_inside(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for fn in sorted(filenames):
             p = os.path.join(dirpath, fn)
@@ -93,17 +96,31 @@ def _target(root: str, strs: list, refused: list) -> str | None:
     for s in strs:
         if not s:
             continue
-        pathish = re.fullmatch(r"[\w./-]+\.\w+", s)
-        if not pathish and not present(root, s):
-            continue
         try:
-            if not os.path.isdir(resolve(root, s)) and present(root, s):
+            real = resolve(root, s)
+            if os.path.isdir(real):
+                continue
+            if os.path.lexists(real):
                 return s
+            reason = NO_FILE
+        except NoSuchPath as exc:
+            reason = str(exc)
         except Refused as exc:
-            # A bare "/" or ".." is an anchor or a directory, not a file named.
-            if pathish or not os.path.isdir(os.path.join(root, s)):
+            if _names_a_path(s):
                 refused.append((s, str(exc)))
+            continue
+        # No such path. Worth a word only when it nearly is one, as `a/` for a
+        # file `a` or a link to nothing; most strings here are not paths at all.
+        if present(root, os.path.normpath(s)):
+            refused.append((s, reason))
     return None
+
+
+def _names_a_path(s: str) -> bool:
+    """Judged by its spelling, since looking would tell what exists outside.
+    "/", ".." and "/* text */" are more likely code than a file."""
+    return (re.search(r"\w", s) is not None
+            and not (s.startswith(("/", "..")) and re.search(r"\s", s)))
 
 
 def find_needles(root: str, res: AttackResult) -> list[Needle]:
@@ -117,7 +134,7 @@ def find_needles(root: str, res: AttackResult) -> list[Needle]:
     """
     import ast
     out: list[Needle] = []
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in walk_inside(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for fn in sorted(filenames):
             if not fn.endswith(".py"):
@@ -140,7 +157,7 @@ def find_needles(root: str, res: AttackResult) -> list[Needle]:
             rel = os.path.relpath(path, root)
             try:
                 with open_inside(root, rel) as fh:
-                    tree = ast.parse(fh.read())
+                    tree = parse_quietly(fh.read())
             except (SyntaxError, UnicodeDecodeError, OSError) as exc:
                 res.unchecked.append(
                     (rel, reason_for(exc, f"could not parse: {exc.__class__.__name__}")))
@@ -228,19 +245,42 @@ def apply_one(root: str, needle: Needle, command: list[str],
     """Plant one needle in a COPY, run `command`, restore, verify by hash.
 
     The original tree is never edited. Working in a copy makes restoration a
-    property of the filesystem rather than of this code being careful, and the
-    hash check then measures the copy, so a bug here cannot damage the project.
+    property of the filesystem rather than of this code being careful. The hash
+    check compares the original before and after the command.
+
+    The target must be a regular file inside the project, and inside the copy
+    once links are followed; otherwise nothing is planted or run, and `reason`
+    says why. A link is copied as a link, so an absolute one in the copy still
+    points at the original.
+
+    **The copy does not contain `command`.** It runs with your rights and can
+    write anywhere: through such a link, or to any path it knows. The hash check
+    can only tell you afterwards, and only about the project. Pass a command you
+    would run in the original tree.
     """
-    before = tree_hash(root)
+    def refuse(reason: str) -> dict:
+        return {"needle": needle.name, "planted": False, "reason": reason}
+
+    try:
+        resolve(root, needle.target)
+    except Refused as exc:
+        return refuse(str(exc))
     with tempfile.TemporaryDirectory() as tmp:
         work = os.path.join(tmp, "tree")
-        shutil.copytree(root, work,
-                        ignore=shutil.ignore_patterns(*SKIP_DIRS), symlinks=True)
-        target = os.path.join(work, needle.target)
-        body = open(target, encoding="utf-8").read()
+        try:
+            shutil.copytree(root, work,
+                            ignore=shutil.ignore_patterns(*SKIP_DIRS), symlinks=True)
+        except OSError as exc:      # shutil.Error too, as for a FIFO in the tree
+            return refuse(f"could not copy the project: {exc.__class__.__name__}")
+        try:
+            target = resolve(work, needle.target)
+            with open_inside(work, needle.target) as fh:
+                body = fh.read()
+        except Refused as exc:
+            return refuse(f"in the copy, {needle.target!r} is {exc}")
         if body.count(needle.anchor) != 1:
-            return {"needle": needle.name, "planted": False,
-                    "reason": "anchor no longer applies; nothing was run"}
+            return refuse("anchor no longer applies; nothing was run")
+        before = tree_hash(root)
         open(target, "w", encoding="utf-8").write(
             body.replace(needle.anchor, "__POLYMATHIC_MUTATED__", 1))
         try:
@@ -280,7 +320,7 @@ def render(res: AttackResult) -> str:
     lines.append(f"executed    : {res.executed}; restoration {res.restore_verified}")
     lines.append("note        : a rotted needle is a question about the harness, "
                  "not a verdict on the project.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:
@@ -291,7 +331,8 @@ def main(argv: list[str]) -> int:
         return 0
     print("--apply requires an explicit command to run, which this CLI does not\n"
           "yet accept. Use polymathic.attack.apply_one() from a script, so the\n"
-          "command being trusted with execution is written down by a human.")
+          "command being trusted with execution is written down by a human. The\n"
+          "copy it works in does not stop that command from writing elsewhere.")
     return 2
 
 

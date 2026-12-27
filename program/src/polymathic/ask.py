@@ -24,8 +24,9 @@ import os
 import sys
 from dataclasses import dataclass, field, asdict
 
-from .inside import carry_refusals, open_inside, reason_for
+from .inside import carry_refusals, open_inside, reason_for, walk_inside
 from .read import read as m1_read
+from .show import parse_quietly, show
 
 # Verdict tokens. R1 is enforced here rather than trusted to authors.
 VERDICT_TOKENS = ("looks good", "lgtm", "approved", "no problems found",
@@ -96,7 +97,7 @@ def _looks_like_gate(path: str) -> bool:
 
 def _py_files(root: str, res: AskResult) -> list[str]:
     out = []
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in walk_inside(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         for fn in filenames:
             if fn.endswith(".py"):
@@ -389,7 +390,7 @@ def ask(root: str, framing: str = "neutral") -> AskResult:
         try:
             with open_inside(root, rel) as fh:
                 src = fh.read()
-            tree = ast.parse(src)
+            tree = parse_quietly(src)
         except (UnicodeDecodeError, SyntaxError, OSError) as exc:
             res.files_skipped += 1
             res.unchecked.append(
@@ -457,7 +458,7 @@ def render(res: AskResult) -> str:
     lines.append(f"unchecked   : {len(res.unchecked)} item(s)")
     lines.append("note        : questions only. This mode rules on nothing, and "
                  "a question here is not a claim that something is wrong.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:

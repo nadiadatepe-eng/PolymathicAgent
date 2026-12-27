@@ -16,7 +16,9 @@ import os
 import sys
 from dataclasses import dataclass, field, asdict
 
-from .inside import list_inside, open_inside, present, reason_for
+from .inside import (Refused, list_inside, open_inside, present, reason_for,
+                     resolve)
+from .show import show
 
 # Sources of *stated* intent, in the order a reader would consult them.
 SOURCES = [
@@ -69,6 +71,14 @@ def _read_file(root: str, rel: str, res: ReadResult) -> str | None:
     return None
 
 
+def _has_git(root: str) -> bool:
+    """A .git that leads outside counts: there may be history, and it is not read."""
+    try:
+        return os.path.isdir(resolve(root, ".git"))
+    except Refused:
+        return True
+
+
 def read(root: str) -> ReadResult:
     res = ReadResult(project=os.path.abspath(root))
 
@@ -90,14 +100,12 @@ def read(root: str) -> ReadResult:
     # Answer keys: their presence is intent, their content is not summarised.
     keys = []
     for rel in GOLD_DIRS:
-        d = os.path.join(root, rel)
-        if os.path.isdir(d):
-            try:
-                keys += [os.path.join(rel, f) for f in list_inside(root, rel)
-                         if f.lower().endswith(".md")]
-            except OSError as exc:
-                res.unchecked.append(
-                    (rel, reason_for(exc, f"unreadable: {exc.__class__.__name__}")))
+        try:
+            keys += [os.path.join(rel, f) for f in list_inside(root, rel) or []
+                     if f.lower().endswith(".md")]
+        except OSError as exc:
+            res.unchecked.append(
+                (rel, reason_for(exc, f"unreadable: {exc.__class__.__name__}")))
     if keys:
         res.intent.append(("answer-keys", ", ".join(keys),
                            f"{len(keys)} answer key(s) present"))
@@ -105,7 +113,7 @@ def read(root: str) -> ReadResult:
         res.not_found.append("answer-keys")
 
     # Commit messages are stated intent, but reading them needs execution (R8).
-    if os.path.isdir(os.path.join(root, ".git")):
+    if _has_git(root):
         res.unchecked.append((".git", "commit messages not read: M1 executes nothing (R8)"))
     else:
         res.not_found.append("commit-messages")
@@ -136,7 +144,7 @@ def render(res: ReadResult) -> str:
     for path, note in res.notes:
         lines.append(f"note        : {path} — {note}")
     lines.append("note        : M1 reports stated intent only. It rules on nothing.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:

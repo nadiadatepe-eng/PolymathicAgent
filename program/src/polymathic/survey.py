@@ -20,7 +20,8 @@ import os
 import sys
 from dataclasses import dataclass, field, asdict
 
-from .inside import open_inside, reason_for
+from .inside import open_inside, reason_for, walk_inside
+from .show import show
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist",
              "build", ".mypy_cache", ".pytest_cache", "site-packages",
@@ -102,7 +103,7 @@ def survey(root: str) -> SurveyResult:
         res.unchecked.append((root, "not a directory"))
         return res
 
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in walk_inside(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         if ".github" in dirpath and "workflows" in dirpath:
             res.ci += [os.path.relpath(os.path.join(dirpath, f), root)
@@ -157,7 +158,7 @@ def render(res: SurveyResult) -> str:
         lines.append(f"unchecked   : {where} — {why}")
     lines.append("note        : this is the denominator, not a finding. Any "
                  "count from another mode is over the 'read' rows only.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:

@@ -61,8 +61,8 @@ Then:
 cd "${SKILL_DIR:?set it first}" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$SKILL_DIR/program/src" python3 -P -m polymathic grill /path/to/project
 ```
 
-Keep the line as it is: it stops if the folder is wrong, so that a file in the current folder with the
-same name as this program is never run instead.
+Check that `SKILL_DIR` is the folder you installed, and keep the line as it is. It stops if the folder
+does not exist, so that a file with the same name in your current folder is not run instead.
 
 The other modes are described in [SKILL.md](SKILL.md).
 
@@ -70,6 +70,8 @@ The other modes are described in [SKILL.md](SKILL.md).
 
 - The program only reads the project, and it does not use the network. The decision review is done
   by your own agent, so your agent's model provider sees what it reads.
+- Text from the project is shown with control characters made visible, for example `\x1b`. Use `--json`
+  for the exact text.
 - "Nothing found" is not a pass. The output says what could not be checked.
 - One review examines at most 20 decisions, and it says how many it left out.
 - The agent can misread two texts as a contradiction. In our last test 21 of 26 connections held when a

@@ -114,4 +114,4 @@ covers restoring a note within 30 days. That shows the trash works, not why the 
 
 | Decision | Alternatives | Support after checking | Finding and label | What changed |
 |---|---|---|---|---|
-| Trash kept for 30 days | Documented: delete at once. Added: limit by size; empty on request | Argument only. The cited test covers the trash, not the choice of 30 days | No reason for 30 days in the documents: **shown** | Nothing; the agents keep it |
+| Trash kept for 30 days | Documented: delete at once. Added: limit by size; empty on request | Argument only. The cited test covers the trash, not the choice of 30 days | No comparison with a shorter or longer period in the documents: **shown** | Nothing; the agents keep it |

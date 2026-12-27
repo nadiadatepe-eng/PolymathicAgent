@@ -27,7 +27,8 @@ import re
 import sys
 from dataclasses import dataclass, field, asdict
 
-from .inside import open_inside, present, reason_for
+from .inside import exists_inside, open_inside, present, reason_for
+from .show import show
 
 # Size alone is no reason to refuse a project's own document .
 # An earlier limit of 200 kB kept one project's TODO.md (481 kB) and
@@ -399,7 +400,7 @@ def _grill_commands(doc: str, lines: list[str], root: str,
                 if tok.endswith((".py", ".mjs", ".js", ".sh")):
                     script = tok
                     break
-            if script and not os.path.exists(os.path.join(root, script)):
+            if script and not exists_inside(root, script):
                 out.append(_q(
                     "command", doc, i, cmd,
                     f"This command names {script!r}, which is not at the root of "
@@ -533,7 +534,7 @@ def render(res: GrillResult) -> str:
     lines.append("note        : every question quotes the project's own words, "
                  "except those marked as built on the list of files. "
                  "It is asked, not asserted, and nothing here is a verdict.")
-    return "\n".join(lines)
+    return show(lines)
 
 
 def main(argv: list[str]) -> int:
